@@ -8,15 +8,19 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+
 @Configuration
 public class CorsConfig {
+
+	@org.springframework.beans.factory.annotation.Value("${app.frontend-url}")
+	private String frontendUrl;
 
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
 
 		CorsConfiguration configuration = new CorsConfiguration();
 
-		configuration.setAllowedOrigins(List.of("http://localhost:5173", "https://telecard-frontend.vercel.app"));
+		configuration.setAllowedOrigins(List.of("http://localhost:5173", frontendUrl));
 
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
