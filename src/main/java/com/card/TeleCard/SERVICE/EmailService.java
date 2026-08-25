@@ -1,33 +1,43 @@
 package com.card.TeleCard.SERVICE;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
 
 import com.card.TeleCard.ENTITY.Order;
 import com.card.TeleCard.ENTITY.OrderItem;
-import com.resend.Resend;
-import com.resend.services.emails.model.CreateEmailOptions;
+
+import java.util.List;
+import java.util.Map;
 
 @Service
 public class EmailService {
 
-    private final Resend resend;
-    private final String fromAddress;
+    private final WebClient webClient;
+    private final String fromEmail;
+    private final String fromName;
 
     public EmailService(
-            @Value("${resend.api-key}") String apiKey,
-            @Value("${resend.from-address}") String fromAddress) {
+            @Value("${brevo.api-key}") String apiKey,
+            @Value("${brevo.from-email}") String fromEmail,
+            @Value("${brevo.from-name}") String fromName) {
 
-        this.resend = new Resend(apiKey);
-        this.fromAddress = fromAddress;
+        this.fromEmail = fromEmail;
+        this.fromName = fromName;
+        this.webClient = WebClient.builder()
+                .baseUrl("https://api.brevo.com/v3")
+                .defaultHeader("api-key", apiKey)
+                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .build();
     }
 
     @Async
     public void sendCardFulfillmentEmail(Order order) {
         try {
             StringBuilder body = new StringBuilder();
-
             body.append("<p>Hi ").append(order.getUser().getName()).append(",</p>");
             body.append("<p>Your order <b>").append(order.getOrderNumber())
                     .append("</b> is complete. Card details:</p>");
@@ -40,14 +50,18 @@ public class EmailService {
             body.append("<p>Keep these details safe and do not share them with anyone.</p>");
             body.append("<p>Thanks for shopping with TeleCard.</p>");
 
-            CreateEmailOptions params = CreateEmailOptions.builder()
-                    .from(fromAddress)
-                    .to(order.getUser().getEmail())
-                    .subject("Your TeleCard order " + order.getOrderNumber() + " is ready")
-                    .html(body.toString())
-                    .build();
+            Map<String, Object> payload = Map.of(
+                    "sender", Map.of("name", fromName, "email", fromEmail),
+                    "to", List.of(Map.of("email", order.getUser().getEmail(), "name", order.getUser().getName())),
+                    "subject", "Your TeleCard order " + order.getOrderNumber() + " is ready",
+                    "htmlContent", body.toString());
 
-            resend.emails().send(params);
+            webClient.post()
+                    .uri("/smtp/email")
+                    .bodyValue(payload)
+                    .retrieve()
+                    .toBodilessEntity()
+                    .block();
 
         } catch (Exception e) {
             System.err.println(
