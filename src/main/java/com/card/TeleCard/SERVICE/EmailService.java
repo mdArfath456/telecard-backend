@@ -22,27 +22,28 @@ public class EmailService {
 	// =====================================================
 
 	public void sendCardFulfillmentEmail(Order order) {
+    try {
+        StringBuilder body = new StringBuilder();
+        body.append("Hi ").append(order.getUser().getName()).append(",\n\n");
+        body.append("Your order ").append(order.getOrderNumber()).append(" is complete. Card details:\n\n");
 
-		StringBuilder body = new StringBuilder();
+        for (OrderItem item : order.getItems()) {
+            body.append("- ").append(item.getCardName()).append(" x").append(item.getQuantity()).append("\n");
+            body.append(item.getCardDetails()).append("\n\n");
+        }
 
-		body.append("Hi ").append(order.getUser().getName()).append(",\n\n");
-		body.append("Your order ").append(order.getOrderNumber()).append(" is complete. Card details:\n\n");
+        body.append("Keep these details safe and do not share them with anyone.\n\n");
+        body.append("Thanks for shopping with TeleCard.");
 
-		for (OrderItem item : order.getItems()) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(order.getUser().getEmail());
+        message.setSubject("Your TeleCard order " + order.getOrderNumber() + " is ready");
+        message.setText(body.toString());
 
-			body.append("- ").append(item.getCardName()).append(" x").append(item.getQuantity()).append("\n");
-			body.append(item.getCardDetails()).append("\n\n");
-		}
-
-		body.append("Keep these details safe and do not share them with anyone.\n\n");
-		body.append("Thanks for shopping with TeleCard.");
-
-		SimpleMailMessage message = new SimpleMailMessage();
-
-		message.setTo(order.getUser().getEmail());
-		message.setSubject("Your TeleCard order " + order.getOrderNumber() + " is ready");
-		message.setText(body.toString());
-
-		mailSender.send(message);
-	}
+        mailSender.send(message);
+    } catch (Exception e) {
+        // Don't let a mail failure roll back the order fulfillment.
+        System.err.println("Failed to send fulfillment email for order " + order.getOrderNumber() + ": " + e.getMessage());
+    }
+}
 }
